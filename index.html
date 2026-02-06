@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Premium Lottery App</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Antique+Soft&family=Orbitron:wght@700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <input type="text" id="eventTitle" placeholder="イベント名を入力">
+            <div id="liveClock" class="live-clock">00:00:00</div>
+            <div class="auth-badge">AUTHENTICATED</div>
+        </header>
+
+        <main class="main-content">
+            <!-- Settings Section -->
+            <section id="settingsPanel" class="panel settings-panel">
+                <div class="input-group">
+                    <label for="participantCount">参加人数</label>
+                    <div class="number-input-wrapper">
+                        <input type="number" id="participantCount" value="600" min="1" max="10000">
+                        <span class="unit">名</span>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label for="idPrefix">番号の頭文字 (任意)</label>
+                    <input type="text" id="idPrefix" value="No." placeholder="例: No.">
+                </div>
+
+                <div class="action-area">
+                    <button id="startBtn" class="glow-button">抽選スタート</button>
+                </div>
+            </section>
+
+            <!-- Results Section -->
+            <section id="resultsPanel" class="panel results-panel hidden">
+                <div class="results-header">
+                    <h2>抽選結果</h2>
+                    <div class="controls">
+                        <button id="resetBtn" class="secondary-button">やり直す</button>
+                    </div>
+                </div>
+                <div id="resultsList" class="results-list">
+                    <!-- Results will be injected here -->
+                </div>
+            </section>
+        </main>
+    </div>
+    <script src="script.js"></script>
+</body>
+
+</html>

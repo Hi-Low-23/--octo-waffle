@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>抽選券発行</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Antique+Soft&family=Orbitron:wght@700&display=swap"
+        rel="stylesheet">
+    <style>
+        /* Specific styles for client view */
+        .client-container {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            text-align: center;
+        }
+
+        .ticket-display {
+            transform: scale(1.2);
+            margin: 30px 0;
+            width: 100%;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-container client-container">
+        <header class="app-header">
+            <h1 id="eventTitle" style="color:var(--primary-gold); font-size:24px; margin-bottom:10px;"></h1>
+            <div id="liveClock" class="live-clock">00:00:00</div>
+        </header>
+
+        <main id="inputSection" class="panel settings-panel">
+            <h2 style="color:white; margin-bottom:20px;">会員IDを入力</h2>
+            <div class="input-group">
+                <input type="number" id="memberId" placeholder="1234" style="font-size:32px;">
+            </div>
+            <button id="drawBtn" class="glow-button">抽選券を発行</button>
+        </main>
+
+        <div id="resultSection" class="panel hidden" style="width:100%;">
+            <h2 style="color:var(--primary-silver);">あなたの整理券</h2>
+            <div class="ticket-display">
+                <!-- Ticket will be inserted here -->
+                <div class="result-ticket top-rank" style="min-height: 120px;">
+                    <div class="ticket-left">
+                        <div class="rank-label">NO.</div>
+                        <div class="rank-number" id="ticketNumber">---</div>
+                    </div>
+                    <div class="ticket-right">
+                        <div class="id-number" id="ticketIdDisplay" style="font-size:16px; color:#666;">ID: ---</div>
+                    </div>
+                </div>
+            </div>
+            <div class="auth-badge" style="font-size:14px; padding:5px 15px;">AUTHENTICATED</div>
+            <p style="color:#666; font-size:12px; margin-top:20px;">※この画面をスタッフに提示してください。<br>※スクリーンショット無効</p>
+        </div>
+    </div>
+
+    <!-- Simple Hash Library for Deterministic Randomness -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const dateTitle = document.getElementById('eventTitle');
+            const liveClock = document.getElementById('liveClock');
+            const memberIdInput = document.getElementById('memberId');
+            const drawBtn = document.getElementById('drawBtn');
+            const inputSection = document.getElementById('inputSection');
+            const resultSection = document.getElementById('resultSection');
+            const ticketNumber = document.getElementById('ticketNumber');
+            const ticketIdDisplay = document.getElementById('ticketIdDisplay');
+
+            // Config: Time Settings (HH:MM)
+            const ENTRY_START_TIME = "08:30";
+            const RESULT_REVEAL_TIME = "08:40";
+            const EVENT_PASSCODE = "7777"; // Secret Code shared with guests
+
+            // 1. Set Date Title
+            const today = new Date();
+            const dateStr = today.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' });
+            dateTitle.textContent = `${dateStr} 抽選会`;
+
+            // State Elements
+            const messageArea = document.createElement('div');
+            messageArea.style.cssText = "color:var(--primary-gold); margin-bottom:15px; font-weight:bold;";
+            inputSection.insertBefore(messageArea, inputSection.firstChild);
+
+            // Privacy Lock Logic
+            // Check if already unlocked in session
+            const isUnlocked = sessionStorage.getItem('lottery_unlocked');
+
+            if (!isUnlocked) {
+                // Hide Input Section initially
+                inputSection.classList.add('hidden');
+
+                // Create Lock Screen
+                const lockScreen = document.createElement('div');
+                lockScreen.id = 'lockScreen';
+                lockScreen.className = 'panel';
+                lockScreen.style.textAlign = 'center';
+                lockScreen.innerHTML = `
+                    <h2 style="color:var(--primary-red); margin-bottom:15px;">SECRET EVENT</h2>
+                    <p style="margin-bottom:10px;">パスコードを入力してください</p>
+                    <input type="tel" id="passcodeInput" style="background:#000; border:1px solid #555; color:white; font-size:24px; padding:10px; width:150px; text-align:center; border-radius:5px; margin-bottom:15px;" maxlength="4">
+                    <br>
+                    <button id="unlockBtn" class="glow-button" style="padding:10px 30px; font-size:18px;">ENTER</button>
+                `;
+                document.querySelector('.app-container').appendChild(lockScreen);
+
+                document.getElementById('unlockBtn').addEventListener('click', () => {
+                    const val = document.getElementById('passcodeInput').value;
+                    if (val === EVENT_PASSCODE) {
+                        sessionStorage.setItem('lottery_unlocked', 'true');
+                        lockScreen.remove();
+                        inputSection.classList.remove('hidden');
+                    } else {
+                        alert("PASSCODE ERROR");
+                    }
+                });
+            }
+
+            // Persistent ID check
+            const savedID = localStorage.getItem('lottery_member_id');
+            const savedDate = localStorage.getItem('lottery_date');
+            if (savedID && savedDate === dateStr) {
+                memberIdInput.value = savedID;
+                memberIdInput.disabled = true;
+            } else {
+                // Clear old data if new day
+                localStorage.removeItem('lottery_member_id');
+                localStorage.removeItem('lottery_date');
+            }
+
+            function checkTimeState() {
+                const now = new Date();
+                const nowTime = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+
+                // For logic simple comparison
+                if (nowTime < ENTRY_START_TIME) {
+                    // BEFORE
+                    drawBtn.disabled = true;
+                    drawBtn.style.opacity = "0.5";
+                    drawBtn.textContent = `受付開始 ${ENTRY_START_TIME}〜`;
+                    messageArea.textContent = "まだ受付時間前です";
+                    return "BEFORE";
+                } else if (nowTime < RESULT_REVEAL_TIME) {
+                    // ENTRY PERIOD
+                    if (localStorage.getItem('lottery_status') === 'entered') {
+                        drawBtn.disabled = true;
+                        drawBtn.style.opacity = "0.5";
+                        drawBtn.textContent = "エントリー済み";
+                        messageArea.textContent = `結果発表(${RESULT_REVEAL_TIME})をお待ちください...`;
+                    } else {
+                        drawBtn.disabled = false;
+                        drawBtn.style.opacity = "1";
+                        drawBtn.textContent = "抽選エントリー";
+                        messageArea.textContent = `エントリー受付中\n結果発表 ${RESULT_REVEAL_TIME}`;
+                    }
+                    return "ENTRY";
+                } else {
+                    // RESULT PERIOD
+                    drawBtn.disabled = false;
+                    drawBtn.style.opacity = "1";
+                    drawBtn.textContent = "抽選結果を見る";
+                    messageArea.textContent = "結果発表中！";
+                    return "RESULT";
+                }
+            }
+
+            // 2. Live Clock & State Loop
+            setInterval(() => {
+                const now = new Date();
+                const d = now.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' });
+                const t = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                liveClock.textContent = `${d} ${t}`;
+                checkTimeState();
+            }, 1000);
+
+            checkTimeState();
+
+            // 3. Draw / Entry Logic
+            drawBtn.addEventListener('click', async () => {
+                const state = checkTimeState();
+                if (state === "BEFORE") return;
+
+                // If entry period and already entered
+                if (state === "ENTRY" && localStorage.getItem('lottery_status') === 'entered') return;
+
+                const id = memberIdInput.value;
+                if (!id) {
+                    alert("IDを入力してください");
+                    return;
+                }
+
+                // Deterministic Calculation
+                const yyyymmdd = today.getFullYear() +
+                    (today.getMonth() + 1).toString().padStart(2, '0') +
+                    today.getDate().toString().padStart(2, '0');
+
+                const seedString = `${yyyymmdd}-${id}`;
+                const hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seedString));
+                const hashArray = Array.from(new Uint8Array(hashBuffer));
+                let hashVal = 0;
+                for (let i = 0; i < 4; i++) { hashVal = (hashVal << 8) | hashArray[i]; }
+                const maxTicket = 600;
+                const myNumber = (Math.abs(hashVal) % maxTicket) + 1;
+
+                // Save Entry
+                localStorage.setItem('lottery_member_id', id);
+                localStorage.setItem('lottery_date', dateStr);
+
+                if (state === "ENTRY") {
+                    // Just Mark as Entered
+                    localStorage.setItem('lottery_status', 'entered');
+                    memberIdInput.disabled = true;
+                    // Force update UI
+                    checkTimeState();
+                    alert("エントリー完了！\n08:40の結果発表をお待ちください。");
+
+                } else if (state === "RESULT") {
+                    // Show Animation then Result!
+                    inputSection.classList.add('hidden');
+                    resultSection.classList.remove('hidden');
+
+                    // Slot Animation Logic
+                    const duration = 2000; // 2 seconds spin
+                    const startTime = Date.now();
+                    ticketNumber.style.color = "#aaa";
+
+                    const spinInterval = setInterval(() => {
+                        // Show random numbers
+                        const tempNum = Math.floor(Math.random() * 600) + 1;
+                        ticketNumber.textContent = tempNum;
+                    }, 50);
+
+                    setTimeout(() => {
+                        clearInterval(spinInterval);
+                        ticketNumber.textContent = myNumber;
+                        ticketNumber.style.color = "var(--primary-gold)";
+                        // Flash effect
+                        ticketNumber.style.animation = "bloom 0.5s ease-out";
+                        ticketIdDisplay.textContent = `ID: ${id}`;
+                    }, duration);
+                }
+            });
+        });
+    </script>
+</body>
+
+</html>
